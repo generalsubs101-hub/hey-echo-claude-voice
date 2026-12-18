@@ -453,6 +453,7 @@ function Switch-Voice([switch]$Resume) {
         }
         if (Find-Button $window $EndName 0) { Set-Banner $null; Show-Claude; Show-Problem 'Could not end the call.'; return }
         Remove-Item $WatchFlag -ErrorAction SilentlyContinue
+        Remove-Item "$WatchFlag.paused" -ErrorAction SilentlyContinue
         Set-Banner 'Voice off'; Start-Sleep -Milliseconds 900; Set-Banner $null
         Write-Log 'Call ended.'; return
     }
@@ -483,7 +484,7 @@ function Switch-Voice([switch]$Resume) {
                 if (Find-Button $window $EndName 15) {
                     Start-Sleep -Milliseconds 800
                     $title = (Get-Process -Id $window.Id).MainWindowTitle
-                    Set-Content -Path $WatchFlag -Value (@{ session = ''; title = $title } | ConvertTo-Json -Compress) -Encoding UTF8
+                    Remove-Item "$WatchFlag.paused" -ErrorAction SilentlyContinue; Set-Content -Path $WatchFlag -Value (@{ session = ''; title = $title } | ConvertTo-Json -Compress) -Encoding UTF8
                     Write-Log 'Voice started (screen eyes on).'
                 }
                 else { $problem = 'Voice did not start. Check the Claude window.' }
@@ -566,11 +567,23 @@ while ($true) {
                 $next = (Get-Date).AddMilliseconds(1200)
                 # One missed scan is not a hang-up: only 3 misses in a row (~4 s) end the call's flags.
                 if ($state) { $script:misses = 0 } else { $script:misses++ }
-                if ($state) { if (-not (Test-Path $CallFlag)) { New-Item $CallFlag -ItemType File -Force | Out-Null } }
+                $paused = "$WatchFlag.paused"
+                if ($state) {
+                    if (-not (Test-Path $CallFlag)) { New-Item $CallFlag -ItemType File -Force | Out-Null }
+                    # Call visible again after a gap (e.g. an image viewer covered Claude): bring the eyes back.
+                    # Renaming keeps the file's creation time, so the token counter keeps counting from the call start.
+                    if ((Test-Path $paused) -and -not (Test-Path $WatchFlag)) {
+                        if (((Get-Date) - (Get-Item $paused).LastWriteTime).TotalMinutes -lt 10) { Move-Item $paused $WatchFlag -Force; Write-Log 'Call visible again: screen eyes back on.' }
+                        else { Remove-Item $paused -ErrorAction SilentlyContinue }
+                    }
+                }
                 elseif ($script:misses -ge 3) {
                     Remove-Item $CallFlag -ErrorAction SilentlyContinue
-                    # Call over (ended from the app too): eyes off.
-                    Remove-Item $WatchFlag -ErrorAction SilentlyContinue
+                    # Call not visible (ended, or Claude covered): eyes off, but keep the flag aside in case it returns.
+                    if (Test-Path $WatchFlag) {
+                        (Get-Item $WatchFlag).LastWriteTime = Get-Date
+                        Move-Item $WatchFlag $paused -Force -ErrorAction SilentlyContinue
+                    }
                 }
             }
             [Banner]::Watching = [bool]$state -and (Test-Path $WatchFlag)   # eyes in the bar while the screen is watched

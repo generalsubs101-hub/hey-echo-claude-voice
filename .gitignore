@@ -17,3 +17,4 @@ __pycache__/
 *.pyc
 *.bak*
 screen-eyes/tokens.pid
+screen-eyes/watch.flag.paused
