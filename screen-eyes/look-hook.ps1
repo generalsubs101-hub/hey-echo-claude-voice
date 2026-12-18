@@ -44,16 +44,14 @@ if ($sid -and (Test-Path $flag)) {
             if ($v) { $cam = "$v`nCAMERA VIDEO MODE is on (laptop webcam, 1 frame/s). camera_video= is a grid of camera frames since the user's last turn, oldest first. Answer from what the camera sees when the task is physical. The user says ""Eyes off"" to stop." }
         }
         elseif ($prompt -match '(?i)(?<![\p{L}])(eyes?|ice|i''?s)[\s,.-]*up(?![\p{L}])') {
-            & (Join-Path $PSScriptRoot 'cam.ps1') *> $null
+            # No picture yet: the user chooses first, the camera only turns on after their answer.
             $jpg = Join-Path $PSScriptRoot 'cam\cam.jpg'
-            if (Test-Path $jpg) { $cam = @"
-camera=$jpg
-The user said "Eyes up": that is a laptop webcam photo taken just now. Read it and answer from what the camera sees (not the screen).
-Unless they already said which, ask once, briefly: "Photo or video?"
-- Photo: from now on, after every change you make in a physical task, take a photo yourself: powershell -NoProfile -File "$PSScriptRoot\cam.ps1" then read $jpg (add -Clip 6 for motion; read cam\sheet.jpg).
-- Video: start it: Start-Process pythonw -ArgumentList '"$cw" start' -WindowStyle Hidden  (camera stays on; each turn brings a frame grid; "Eyes off" stops it; it stops when the call ends).
-"@ }
-            else { $cam = 'The user said "Eyes up" but the webcam photo failed; tell them.' }
+            $cam = @"
+The user said "Eyes up": they want the laptop webcam. NO photo has been taken. Do not take one until they answer.
+Ask only: "Photo or video?" Then, on their answer:
+- Photo: take one now: powershell -NoProfile -File "$PSScriptRoot\cam.ps1" then read $jpg. During a physical task, take one after each change you make (add -Clip 6 for motion; read cam\sheet.jpg).
+- Video: Start-Process pythonw -ArgumentList '"$cw" start' -WindowStyle Hidden  (camera stays on; each turn brings a frame grid; "Eyes off" stops it; it stops when the call ends).
+"@
         }
         if ($out) {
             $replay = if ($recent) { "$recent`nAlso read the recent= image: frames since the user's last turn, numbered oldest first with how long ago each was. Use it to follow what they did or what appeared on screen (errors, pages, results) between turns." } else { '' }
