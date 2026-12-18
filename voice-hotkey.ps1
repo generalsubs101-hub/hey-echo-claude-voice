@@ -461,8 +461,8 @@ function Switch-Voice([switch]$Resume) {
     Set-Banner 'Starting voice...'
     $hwnd = $window.MainWindowHandle
     $problem = $null
-    # Same session while you are in Claude: work in plain sight and leave the window as it is.
-    $inPlace = $Resume -and ([Native]::GetForegroundWindow() -eq $hwnd) -and -not [Native]::IsIconic($hwnd)
+    # You are in Claude (same or new session): work in plain sight and leave the window as it is.
+    $inPlace = ([Native]::GetForegroundWindow() -eq $hwnd) -and -not [Native]::IsIconic($hwnd)
     $style = if ($inPlace) { $null } else { [Native]::Hide($hwnd) }
     $wasIconic = [Native]::IsIconic($hwnd)
     try {
@@ -493,9 +493,9 @@ function Switch-Voice([switch]$Resume) {
     }
     finally {
         if (-not $inPlace) {
+            # Put the window back exactly as it was: minimised stays minimised, open behind other apps stays there.
             # Minimise before making it visible again, so it never flashes on screen.
-            # Same session: a window that was open behind other apps stays open behind them.
-            if ($wasIconic -or -not $Resume) { [void][Native]::ShowWindow($hwnd, 7) }
+            if ($wasIconic) { [void][Native]::ShowWindow($hwnd, 7) }
             [Native]::Unhide($hwnd, $style)
         }
     }
