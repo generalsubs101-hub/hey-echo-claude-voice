@@ -529,6 +529,7 @@ $state = $null
 $script:misses = 0
 $script:micCheck = Get-Date
 $script:lastVoice = [datetime]::MinValue
+$script:claudeVoice = [datetime]::MinValue
 $next = Get-Date
 while ($true) {
     [System.Windows.Forms.Application]::DoEvents()
@@ -593,7 +594,9 @@ while ($true) {
             # ...and for as long as you are talking (mic level), however long that is, plus while Claude works on it.
             if (((Get-Date) - $script:micCheck).TotalMilliseconds -gt 150) {
                 $script:micCheck = Get-Date
-                if ($state -and [AppAudio]::MicPeak() -gt 0.01) { $script:lastVoice = Get-Date }
+                # Claude's own voice from the speakers leaks into the mic: ignore the mic while Claude is talking (and just after).
+                if ([AppAudio]::Peak('claude') -gt 0.01) { $script:claudeVoice = Get-Date; $script:lastVoice = [datetime]::MinValue }
+                elseif ($state -and ((Get-Date) - $script:claudeVoice).TotalMilliseconds -gt 600 -and [AppAudio]::MicPeak() -gt 0.01) { $script:lastVoice = Get-Date }
             }
             $talking = ((Get-Date) - $script:lastVoice).TotalSeconds -lt 2.5   # bridges the pauses between words
             $looked = (Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalSeconds -lt 6
