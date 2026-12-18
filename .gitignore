@@ -18,3 +18,4 @@ __pycache__/
 *.bak*
 screen-eyes/tokens.pid
 screen-eyes/watch.flag.paused
+screen-eyes/looking.stamp

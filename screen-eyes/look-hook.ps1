@@ -1,4 +1,4 @@
-# UserPromptSubmit hook: when a message points at something on screen ("look at this", "this one",
+﻿# UserPromptSubmit hook: when a message points at something on screen ("look at this", "this one",
 # "what is this", "here"...), capture the screen with look.ps1 and hand Claude the result,
 # so it sees what you mean without being asked. Silent for every other message.
 $ErrorActionPreference = 'SilentlyContinue'
@@ -26,6 +26,8 @@ if ($sid -and (Test-Path $flag)) {
             $w | Add-Member -NotePropertyName title -NotePropertyValue $t -Force
             Set-Content -Path $flag -Value ($w | ConvertTo-Json -Compress) -Encoding UTF8
         }
+        # Tell the status bar Claude is looking right now: its eyes light up for a few seconds.
+        Set-Content -Path (Join-Path $PSScriptRoot 'looking.stamp') -Value (Get-Date -Format o)
         $out = & (Join-Path $PSScriptRoot 'look.ps1') 2>$null
         # Replay: what changed on screen since the previous turn (watch.py records every second during the call).
         $recent = & python (Join-Path $PSScriptRoot 'watch.py') --sheet 2>$null

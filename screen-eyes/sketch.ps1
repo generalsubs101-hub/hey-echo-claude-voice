@@ -17,6 +17,8 @@
 #   sketch.ps1 -File shapes.json -Seconds 12
 #   sketch.ps1 -Clear
 param([string]$Spec, [string]$File, [double]$Seconds = 10, [switch]$Clear, [switch]$Child)
+# Pointing at the screen means Claude is looking: light up the eyes in the status bar.
+if (-not $Child -and -not $Clear) { Set-Content -Path (Join-Path $PSScriptRoot 'looking.stamp') -Value (Get-Date -Format o) -ErrorAction SilentlyContinue }
 
 $pidFile = Join-Path $env:TEMP 'claude-sketch.pid'
 

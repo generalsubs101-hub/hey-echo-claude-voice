@@ -586,7 +586,10 @@ while ($true) {
                     }
                 }
             }
-            [Banner]::Watching = [bool]$state -and (Test-Path $WatchFlag)   # eyes in the bar while the screen is watched
+            # Eyes show only while Claude is actually looking: for 6 s after each screen capture (look-hook writes the stamp).
+            $stamp = Join-Path $PSScriptRoot 'screen-eyes\looking.stamp'
+            $looking = (Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalSeconds -lt 6
+            [Banner]::Watching = [bool]$state -and (Test-Path $WatchFlag) -and $looking
             Set-Banner (Get-BannerText $state)
         } catch { Set-Banner $null }
     }
