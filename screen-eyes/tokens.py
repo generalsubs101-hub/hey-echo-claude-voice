@@ -41,22 +41,6 @@ def work_area():
     return r.left, r.top, r.right, r.bottom
 
 
-BUDGET_FILE = os.path.join(HERE, "token-budget.txt")
-DEFAULT_BUDGET = 10_000_000   # tokens per call that count as 100%
-
-
-def budget():
-    """Per-call budget the percentages are measured against: first number in token-budget.txt, else 10M."""
-    try:
-        for line in open(BUDGET_FILE, encoding="utf-8"):
-            line = line.split("#")[0].strip().replace(",", "").replace("_", "")
-            if line:
-                return max(1, int(float(line)))
-    except (OSError, ValueError):
-        pass
-    return DEFAULT_BUDGET
-
-
 def short(n):
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.1f}k" if n >= 1e3 else str(n)
 
@@ -168,10 +152,11 @@ class Panel:
         mins = int((time.time() - self.call_start) // 60)
         d.text((10 * S, 21 * S), f"in {short(self.tin)}  out {short(self.tout)}  {mins}m", font=self.fr, fill=DIM)
         rate = self.counter.per_minute() if self.session else 0
-        used = (self.tin + self.tout) * 100 / budget()
-        d.text((10 * S, 36 * S), f"Burning {rate * 100 / budget():.1f}%/min", font=self.fb, fill=LIGHT)
-        u_txt = f"{used:.0f}% used"
-        d.text(((W - 10) * S - d.textlength(u_txt, font=self.fr), 37 * S), u_txt, font=self.fr, fill=DIM)
+        total = self.tin + self.tout
+        grow = rate * 100 / total if total else 0   # how fast this call's total grows; no limit needed
+        d.text((10 * S, 36 * S), f"Burning {short(int(rate))}/min", font=self.fb, fill=LIGHT)
+        g_txt = f"+{grow:.0f}%/min"
+        d.text(((W - 10) * S - d.textlength(g_txt, font=self.fr), 37 * S), g_txt, font=self.fr, fill=DIM)
         return img.resize((W, H), Image.LANCZOS)
 
     def tick(self):
