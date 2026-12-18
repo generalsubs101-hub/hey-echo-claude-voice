@@ -527,6 +527,8 @@ Write-Log 'Listening for Ctrl+Alt+C.'
 
 $state = $null
 $script:misses = 0
+$script:micCheck = Get-Date
+$script:lastVoice = [datetime]::MinValue
 $next = Get-Date
 while ($true) {
     [System.Windows.Forms.Application]::DoEvents()
@@ -588,7 +590,14 @@ while ($true) {
             }
             # Eyes show only while Claude is actually looking: for 6 s after each screen capture (look-hook writes the stamp).
             $stamp = Join-Path $PSScriptRoot 'screen-eyes\looking.stamp'
-            $looking = (Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalSeconds -lt 6
+            # ...and for as long as you are talking (mic level), however long that is, plus while Claude works on it.
+            if (((Get-Date) - $script:micCheck).TotalMilliseconds -gt 150) {
+                $script:micCheck = Get-Date
+                if ($state -and [AppAudio]::MicPeak() -gt 0.04) { $script:lastVoice = Get-Date }
+            }
+            $talking = ((Get-Date) - $script:lastVoice).TotalSeconds -lt 2
+            $looked = (Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalSeconds -lt 6
+            $looking = $talking -or $looked -or ($state -eq 'Working')
             [Banner]::Watching = [bool]$state -and (Test-Path $WatchFlag) -and $looking
             Set-Banner (Get-BannerText $state)
         } catch { Set-Banner $null }

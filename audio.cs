@@ -50,6 +50,22 @@ public static class AppAudio {
         int GetPeakValue(out float peak);
     }
 
+    // Loudest microphone input level (0..1) across active capture devices: tells when you are talking.
+    public static float MicPeak() {
+        float loudest = 0;
+        IMMDeviceCollection devices;
+        ((IMMDeviceEnumerator)new Enumerator()).EnumAudioEndpoints(1, 1, out devices);   // capture, active
+        int n; devices.GetCount(out n);
+        for (int d = 0; d < n; d++) {
+            IMMDevice device; devices.Item(d, out device);
+            Guid iid = typeof(IAudioMeterInformation).GUID; object o;
+            if (device.Activate(ref iid, 23, IntPtr.Zero, out o) != 0) continue;
+            float peak; ((IAudioMeterInformation)o).GetPeakValue(out peak);
+            if (peak > loudest) loudest = peak;
+        }
+        return loudest;
+    }
+
     // Loudest output level (0..1) of any process with this name; -1 if it has no audio session.
     public static float Peak(string processName) {
         float loudest = -1;
