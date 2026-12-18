@@ -24,7 +24,7 @@ FLAG = os.path.join(HERE, "watch.flag")
 LOCK = os.path.join(HERE, "tokens.pid")
 PROJECTS = os.path.join(os.path.expanduser("~"), ".claude", "projects")
 
-W, H, S = 128, 42, 3          # size (logical px) and render scale
+W, H, S = 150, 56, 3          # size (logical px) and render scale
 MARGIN = 10
 KEY = "#010101"
 BG, ORANGE, LIGHT, TXT, DIM = (31, 30, 29), (217, 119, 87), (240, 160, 120), (245, 244, 238), (156, 152, 142)
@@ -39,6 +39,22 @@ def work_area():
     r = wt.RECT()
     u32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0)
     return r.left, r.top, r.right, r.bottom
+
+
+BUDGET_FILE = os.path.join(HERE, "token-budget.txt")
+DEFAULT_BUDGET = 10_000_000   # tokens per call that count as 100%
+
+
+def budget():
+    """Per-call budget the percentages are measured against: first number in token-budget.txt, else 10M."""
+    try:
+        for line in open(BUDGET_FILE, encoding="utf-8"):
+            line = line.split("#")[0].strip().replace(",", "").replace("_", "")
+            if line:
+                return max(1, int(float(line)))
+    except (OSError, ValueError):
+        pass
+    return DEFAULT_BUDGET
 
 
 def short(n):
@@ -69,13 +85,20 @@ class Counter:
                             continue
                         m = e["message"]; u = m["usage"]
                         tin = u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
-                        self.msgs[m.get("id") or e.get("uuid")] = (tin, u.get("output_tokens", 0))
+                        self.msgs[m.get("id") or e.get("uuid")] = (tin, u.get("output_tokens", 0), ts)
                     except (KeyError, ValueError, TypeError):
                         continue
                 self.pos = f.tell()
         tin = sum(v[0] for v in self.msgs.values())
         tout = sum(v[1] for v in self.msgs.values())
         return tin, tout
+
+    def per_minute(self, window=120):
+        """Burn speed: tokens per minute over the last `window` seconds (or since the call began)."""
+        now = time.time()
+        span = min(window, max(30, now - self.start))
+        used = sum(v[0] + v[1] for v in self.msgs.values() if v[2] >= now - span)
+        return used * 60 / span
 
 
 def flame(d, x, y):
@@ -144,6 +167,11 @@ class Panel:
         d.text((22 * S, 3 * S), f"{short(self.tin + self.tout)} tokens", font=self.fb, fill=TXT)
         mins = int((time.time() - self.call_start) // 60)
         d.text((10 * S, 21 * S), f"in {short(self.tin)}  out {short(self.tout)}  {mins}m", font=self.fr, fill=DIM)
+        rate = self.counter.per_minute() if self.session else 0
+        used = (self.tin + self.tout) * 100 / budget()
+        d.text((10 * S, 36 * S), f"Burning {rate * 100 / budget():.1f}%/min", font=self.fb, fill=LIGHT)
+        u_txt = f"{used:.0f}% used"
+        d.text(((W - 10) * S - d.textlength(u_txt, font=self.fr), 37 * S), u_txt, font=self.fr, fill=DIM)
         return img.resize((W, H), Image.LANCZOS)
 
     def tick(self):

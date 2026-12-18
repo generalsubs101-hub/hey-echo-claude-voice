@@ -525,6 +525,7 @@ if (-not $banner.RegisterHotkey()) {
 Write-Log 'Listening for Ctrl+Alt+C.'
 
 $state = $null
+$script:misses = 0
 $next = Get-Date
 while ($true) {
     [System.Windows.Forms.Application]::DoEvents()
@@ -563,8 +564,10 @@ while ($true) {
             if ((Get-Date) -ge $next) {
                 $state = Get-CallState
                 $next = (Get-Date).AddMilliseconds(1200)
+                # One missed scan is not a hang-up: only 3 misses in a row (~4 s) end the call's flags.
+                if ($state) { $script:misses = 0 } else { $script:misses++ }
                 if ($state) { if (-not (Test-Path $CallFlag)) { New-Item $CallFlag -ItemType File -Force | Out-Null } }
-                else {
+                elseif ($script:misses -ge 3) {
                     Remove-Item $CallFlag -ErrorAction SilentlyContinue
                     # Call over (ended from the app too): eyes off.
                     Remove-Item $WatchFlag -ErrorAction SilentlyContinue

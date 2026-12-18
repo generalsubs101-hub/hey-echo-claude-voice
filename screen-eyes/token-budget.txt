@@ -1,0 +1,4 @@
+# Tokens per voice call that count as 100% on the token counter (bottom-right).
+# "Burning X%/min" = share of this budget used each minute; "Y% used" = share used so far this call.
+# Change the number below; it is read live, no restart needed.
+10000000
