@@ -1,0 +1,117 @@
+﻿# Hey Echo: a Jarvis-style voice assistant for Claude Desktop
+
+Say **"Hey Echo"** or press **Ctrl+Alt+C**, and Claude answers by voice. It also sees your screen while you talk: it points at the things it explains, and it speaks up when something new pops up on your screen.
+
+Windows 11 only. You need the **Claude desktop app** with voice mode. Everything runs locally: wake-word detection is offline, and no extra cloud service or API key is needed.
+
+![status bar and eyes following the cursor](docs/eyes.png)
+
+## What it does
+
+| Feature | How |
+|---|---|
+| **Wake word** | Say "Hey Echo". Claude greets you with *"At your service, sir. Same session, or a new one?"* |
+| **Pick a session by voice** | Say *"same"*, *"resume"* or *"continue"* to keep your current chat. Say *"new"* or *"fresh"* to start one in the background. Saying nothing keeps the same session. |
+| **Hotkey** | Ctrl+Alt+C starts a voice call. Press it again to hang up. |
+| **Hang up by voice** | During a call, say *"thank you, goodbye"*. |
+| **Status bar** | A small pill at the top centre of the screen shows *Starting voiceâ€¦ / Listeningâ€¦ / Workingâ€¦ / Talkingâ€¦ / Needs your OK*. |
+| **Eyes that follow your cursor** | While Claude watches your screen, two small glowing orange eyes appear inside the status bar, in its right corner. They follow your mouse left, right, up and down and blink now and then, so you always know when Claude can see. |
+| **Token counter** | A small panel in the bottom-right corner shows how many tokens the Claude Code session has used since the call started, split into input and output, plus the call time. It counts this session's work only; the voice assistant's own tokens are not exposed by the app. |
+| **Live screen eyes** | In calls you start this way, Claude gets a screenshot on every turn. It also gets a replay sheet of what changed on screen since your last turn. Normal voice chats are left alone. |
+| **Point while talking** | When Claude explains a button or an error, it draws a labelled pointer on that exact spot. |
+| **Watch and speak up** | If a new window appears during a call, or a window title changes to something like *error*, *failed* or *complete*, you hear "Heads up, sirâ€¦" and Claude explains what happened. |
+| **"Look at this"** | In any chat, typing *"what is this"*, *"look here"* and similar phrases makes Claude capture the screen before it answers. The phrases are listed in `screen-eyes/pointing-words.txt`. |
+
+## How it works
+
+```mermaid
+flowchart TD
+    A([You say 'Hey Echo']) --> B[wake.py<br/>offline Vosk wake word]
+    H([You press Ctrl+Alt+C]) --> E
+    B --> C["Plays greeting clip:<br/>'At your service, sir. Same session, or a new one?'"]
+    C --> D{Your answer}
+    D -- "same / resume / silence" --> T1[wake.trigger = resume]
+    D -- "new / fresh" --> T2[wake.trigger = new]
+    T1 --> E[voice-hotkey.ps1<br/>UI Automation on Claude Desktop]
+    T2 --> E
+    E -->|resume: keeps you where you are| V[Presses 'Talk to Claude']
+    E -->|new: opens New session in background| V
+    V --> F[Writes watch.flag + shows status bar]
+    F --> G[Voice call running]
+    G --> W[watch.py<br/>records the screen every 1 s]
+    F --> EY[Glowing eyes in the bar<br/>follow your cursor]
+    G --> K[look-hook.ps1<br/>each turn: screenshot + replay sheet + pointer instructions]
+    W -->|new or error window| AL[Alert typed into the session<br/>+ 'Heads up, sir' clip]
+    K --> S[sketch.ps1<br/>points at what Claude explains]
+    G -->|'thank you, goodbye' or Ctrl+Alt+C| X[Call ends, flag removed, eyes off]
+```
+
+## Files
+
+| Path | Role |
+|---|---|
+| `voice-hotkey.ps1` | Hotkey, status bar with the cursor-following eyes, and starting and ending calls. Picks up the wake trigger and sends alerts. |
+| `audio.cs` | Reads Claude's output level, so the bar can show *Talkingâ€¦* |
+| `wake/wake.py` | Wake word, the spoken session choice, and the goodbye hang-up |
+| `wake/headsup.py` | Plays the heads-up clip when an alert fires |
+| `wake/voice/*.wav` | The greeting, "same", "new" and heads-up clips, all in Claude's voice |
+| `wake/record-voice.py`, `wake/cut-clips.py` | Record your own clips. See below. |
+| `screen-eyes/look-hook.ps1` | Claude Code `UserPromptSubmit` hook. Gives Claude the screen. |
+| `screen-eyes/look.ps1` | Screenshot, cursor ring, zoom, and the UI element under the cursor |
+| `screen-eyes/watch.py` | Continuous screen recorder, replay sheet, and window-event watcher |
+| `screen-eyes/tokens.py` | Bottom-right token counter during calls. Preview it with `python screen-eyes\tokens.py --test 20`. |
+| `screen-eyes/sketch.ps1` | Draws on-screen pointers and highlights |
+| `screen-eyes/cam.ps1` | Optional webcam or Android camera snapshot |
+| `install.ps1` | One-command setup |
+
+## Install
+
+1. Install **Python 3.10+** from python.org. Tick **"Add to PATH"**.
+2. Install the **Claude desktop app** and sign in. Check that voice mode works.
+3. Clone this repo and run the installer:
+
+```powershell
+git clone https://github.com/<you>/hey-echo-claude-voice.git
+cd hey-echo-claude-voice
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -AddHook
+```
+
+The installer:
+- installs the Python packages;
+- downloads the offline speech model (about 40 MB);
+- adds three startup shortcuts, so everything runs hidden whenever you sign in;
+- starts everything.
+
+`-AddHook` adds the screen-eyes hook to `%USERPROFILE%\.claude\settings.json` and makes a backup of the file first. If you'd rather add it yourself, copy the snippet from `hooks.example.json` and fix the path.
+
+Then say **"Hey Echo"**.
+
+To remove it, run `.\install.ps1 -Uninstall`.
+
+## Record your own voice clips (optional)
+
+The clips in the repo work out of the box. To make new ones, for example with a different greeting:
+
+1. Start a Claude voice call and ask Claude to say your lines, with short pauses between them.
+2. While Claude talks, run `python wake\record-voice.py 60`. It records what your speakers play.
+3. Run `python wake\cut-clips.py`. It finds each line and saves `wake/voice/greet.wav`, `same.wav` and `new.wav`.
+
+If a clip is missing, the scripts fall back to the built-in Windows voice.
+
+## Tuning
+
+- **Wake sensitivity:** change `WAKE_CONF` in `wake/wake.py`. The default is 0.9, and only the exact phrase "hey echo" wakes it.
+- **Hang-up phrases:** change `BYE_PHRASES` in `wake/wake.py`.
+- **Alert words:** change the `EVENT` regex in `screen-eyes/watch.py`.
+- Every script writes a log file next to itself, such as `wake/wake.log` and `voice-hotkey.log`.
+
+## Limits
+
+- Windows only. It drives the Claude desktop app through UI Automation, so a big app update that renames buttons can break it.
+- English wake word only, using the small Vosk model.
+- Claude's call voice only speaks after you talk. The heads-up clip covers that gap: it is what prompts Claude to explain an alert.
+- Screen capture happens only during calls started by the wake word or the hotkey. Frames are kept for 5 minutes and deleted when the call ends.
+
+## License
+
+MIT

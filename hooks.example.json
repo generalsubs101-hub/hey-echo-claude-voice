@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\path\\to\\hey-echo-claude-voice\\screen-eyes\\look-hook.ps1\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

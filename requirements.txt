@@ -1,0 +1,7 @@
+vosk
+PyAudioWPatch
+pywin32
+pycaw
+mss
+Pillow
+numpy

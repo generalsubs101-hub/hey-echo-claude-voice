@@ -1,0 +1,19 @@
+﻿# speech model (downloaded by install.ps1)
+wake/vosk-model-*/
+# runtime state
+*.log
+*.flag
+*.trigger
+screen-eyes/alert.txt
+screen-eyes/last-turn.txt
+screen-eyes/live/
+screen-eyes/sketches/
+screen-eyes/cam/
+screen-eyes/look*.png
+wake/voice-raw.wav
+wake/voice/orig/
+# editor / python
+__pycache__/
+*.pyc
+*.bak*
+screen-eyes/tokens.pid

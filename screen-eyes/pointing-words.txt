@@ -1,0 +1,133 @@
+# Pointing-words library for look-hook.ps1.
+# If a message contains any of these, Claude captures the screen before answering.
+# One phrase per line, case does not matter, matched as whole words. Lines starting with # are notes.
+# Regex is allowed (for example: point(ed|ing)? at). Add your own phrases at the bottom.
+
+## Asking Claude to look
+look at
+look here
+take a look
+have a look
+check this
+check that
+check it out
+see this
+see that
+see it
+see here
+see my screen
+can you see
+do you see
+you see
+watch this
+on my screen
+on the screen
+my screen
+
+## "What is this?"
+what is this
+what is that
+what's this
+what's that
+whats this
+whats that
+what is it
+what does this
+what does that
+what are these
+what are those
+which one
+is this
+is that
+
+## Explain / help with something visible
+explain this
+explain that
+explain it
+tell me about this
+tell me about that
+help me with this
+help with this
+how do i use this
+how does this work
+why is this
+why does this
+fix this
+read this
+
+## Pointing words
+this one
+that one
+these ones
+those ones
+this thing
+that thing
+these things
+this button
+that button
+this folder
+this file
+this page
+this tab
+this window
+this text
+this line
+this part
+this section
+this plugin
+this repo
+this icon
+this error
+this box
+this menu
+this link
+this field
+this image
+this chart
+this table
+this code
+this setting
+this option
+right here
+over here
+up here
+down here
+in here
+here
+there
+pointing
+point(ed|ing)? at
+where my cursor is
+under my cursor
+my cursor
+where i am
+the highlighted
+the selected
+this
+that
+these
+those
+
+## Arabic (spoken Levantine and standard)
+هاد
+هذا
+هذه
+هاي
+هون
+هنا
+شوف
+شوفها
+شوفه
+اطلع
+بص
+ايش هاد
+شو هاد
+شو هاي
+شو هذا
+وين
+اشرحلي
+اشرح
+شاشتي
+الشاشة
+
+## Your own phrases (add below)
