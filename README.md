@@ -25,25 +25,28 @@ Windows 11 only. You need the **Claude desktop app** with voice mode. Everything
 ## How it works
 
 ```mermaid
-flowchart TD
-    A([You say 'Hey Echo']) --> B[wake.py<br/>offline Vosk wake word]
-    H([You press Ctrl+Alt+C]) --> E
-    B --> C["Plays greeting clip:<br/>'At your service, sir. Same session, or a new one?'"]
-    C --> D{Your answer}
-    D -- "same / resume / silence" --> T1[wake.trigger = resume]
-    D -- "new / fresh" --> T2[wake.trigger = new]
-    T1 --> E[voice-hotkey.ps1<br/>UI Automation on Claude Desktop]
-    T2 --> E
-    E -->|resume: keeps you where you are| V[Presses 'Talk to Claude']
-    E -->|new: opens New session in background| V
-    V --> F[Writes watch.flag + shows status bar]
-    F --> G[Voice call running]
-    G --> W[watch.py<br/>records the screen every 1 s]
-    F --> EY[Glowing eyes in the bar<br/>follow your cursor]
-    G --> K[look-hook.ps1<br/>each turn: screenshot + replay sheet + pointer instructions]
-    W -->|new or error window| AL[Alert typed into the session<br/>+ 'Heads up, sir' clip]
-    K --> S[sketch.ps1<br/>points at what Claude explains]
-    G -->|'thank you, goodbye' or Ctrl+Alt+C| X[Call ends, flag removed, eyes off]
+flowchart LR
+    A([You say 'Hey Echo']) --> B["'At your service, sir.<br/>Same session, or a new one?'"]
+    B --> D{Your answer<br/>6 s}
+    D -- "same / silence" --> R["'Right away, sir.'<br/>Voice starts in the open session"]
+    D -- new --> N["'New session, coming up.'<br/>In Claude: opens right there<br/>Other app: done hidden, nothing moves"]
+    H([You press Ctrl+Alt+C]) -- always new --> N
+    R --> G[Call running<br/>screen eyes on]
+    N --> G
+    G --> W[Screen recorded every 1 s<br/>changed frames kept 5 min]
+    W -- every turn --> T([You speak: Claude sees the screen now<br/>+ what changed since your last turn])
+    T -- "'thank you, goodbye'" --> X[Call ends: frames deleted,<br/>camera off, wake listener back on]
+
+    subgraph During["While the call runs (Hey Echo / Ctrl+Alt+C calls only)"]
+        direction LR
+        E([You say 'Eyes up']) --> Q{"'Photo or video?'<br/>asks first"}
+        Q -- photo --> P[A webcam snap<br/>after each change]
+        Q -- video --> VV[Camera on, 1 frame/s, seen each turn<br/>'Eyes off' stops it]
+        SB[Status bar: Listening / Talking<br/>eyes glow only while you speak]
+        TC[Token counter, bottom-right<br/>tokens used + burn per minute]
+        PT[Points at what it explains<br/>speaks up when a popup appears]
+    end
+    G -.-> During
 ```
 
 ## Files
@@ -53,6 +56,8 @@ flowchart TD
 | `voice-hotkey.ps1` | Hotkey, status bar with the cursor-following eyes, and starting and ending calls. Picks up the wake trigger and sends alerts. |
 | `audio.cs` | Reads Claude's output level, so the bar can show *Talkingâ€¦* |
 | `wake/wake.py` | Wake word, the spoken session choice, and the goodbye hang-up |
+| `screen-eyes/cam.ps1` | Webcam photo or short clip (needs ffmpeg) |
+| `screen-eyes/camwatch.py` | Video mode: camera on at 1 frame/s, frame grid each turn, "Eyes off" stops it |
 | `wake/headsup.py` | Plays the heads-up clip when an alert fires |
 | `wake/voice/*.wav` | The greeting, "same", "new" and heads-up clips, all in Claude's voice |
 | `wake/record-voice.py`, `wake/cut-clips.py` | Record your own clips. See below. |
