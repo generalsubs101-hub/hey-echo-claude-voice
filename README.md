@@ -4,7 +4,6 @@ Say **"Hey Echo"** or press **Ctrl+Alt+C**, and Claude answers by voice. It also
 
 Windows 11 only. You need the **Claude desktop app** with voice mode. Everything runs locally: wake-word detection is offline, and no extra cloud service or API key is needed.
 
-![status bar and eyes following the cursor](docs/eyes.png)
 
 ## What it does
 
