@@ -31,12 +31,21 @@ if ($sid -and (Test-Path $flag)) {
         $out = & (Join-Path $PSScriptRoot 'look.ps1') 2>$null
         # Replay: what changed on screen since the previous turn (watch.py records every second during the call).
         $recent = & python (Join-Path $PSScriptRoot 'watch.py') --sheet 2>$null
+        # "Eyes up": the user wants the webcam. Snap a photo now and hand it over with the screen.
+        $cam = ''
+        if ($prompt -match '(?i)(?<![\p{L}])(eyes?|ice|i''?s)[\s,.-]*up(?![\p{L}])') {
+            & (Join-Path $PSScriptRoot 'cam.ps1') *> $null
+            $jpg = Join-Path $PSScriptRoot 'cam\cam.jpg'
+            if (Test-Path $jpg) { $cam = "camera=$jpg`nThe user said ""Eyes up"": that is a laptop webcam photo taken just now. Read it and answer from what the camera sees (not the screen)." }
+            else { $cam = 'The user said "Eyes up" but the webcam photo failed; tell them.' }
+        }
         if ($out) {
             $replay = if ($recent) { "$recent`nAlso read the recent= image: frames since the user's last turn, numbered oldest first with how long ago each was. Use it to follow what they did or what appeared on screen (errors, pages, results) between turns." } else { '' }
 @"
 [screen-eyes live] This voice session was summoned (wake word / hotkey), so its eyes are on the screen: captured just now, as the user spoke.
 $($out -join "`n")
 $replay
+$cam
 Read the full= image before answering (cursor is ringed; zoom= is around the cursor). Use it as what the user is looking at right now; don't describe it unless asked.
 POINT WHILE TALKING: whenever your answer is about something on screen (a button, field, menu, error, line of text), point at it before you reply, so the user's eyes land on it while you talk:
   powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\sketch.ps1" -Spec '[{"type":"point","at":[x,y],"label":"1-3 words"}]' -Seconds 8
