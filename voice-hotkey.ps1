@@ -124,7 +124,7 @@ public class Banner : Form {
         if (hiding && op < 0.03) { op = 0; Hide(); hiding = false; return; }
         int ty = hiding ? baseTop - Height : baseTop;
         if (curTop != ty) curTop += Math.Sign(ty - curTop) * Math.Max(1, Math.Abs(ty - curTop) / 4);
-        eyesA += ((Watching ? 1f : 0f) - eyesA) * 0.12f;
+        eyesA += ((Watching ? 1f : 0f) - eyesA) * (Watching ? 0.15f : 0.04f);   // quick to open, slow to close
         Render();
     }
 
@@ -593,11 +593,11 @@ while ($true) {
             # ...and for as long as you are talking (mic level), however long that is, plus while Claude works on it.
             if (((Get-Date) - $script:micCheck).TotalMilliseconds -gt 150) {
                 $script:micCheck = Get-Date
-                if ($state -and [AppAudio]::MicPeak() -gt 0.04) { $script:lastVoice = Get-Date }
+                if ($state -and [AppAudio]::MicPeak() -gt 0.01) { $script:lastVoice = Get-Date }
             }
-            $talking = ((Get-Date) - $script:lastVoice).TotalSeconds -lt 2
+            $talking = ((Get-Date) - $script:lastVoice).TotalSeconds -lt 2.5   # bridges the pauses between words
             $looked = (Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalSeconds -lt 6
-            $looking = $talking -or $looked -or ($state -eq 'Working')
+            $looking = $talking   # eyes only while you speak
             [Banner]::Watching = [bool]$state -and (Test-Path $WatchFlag) -and $looking
             Set-Banner (Get-BannerText $state)
         } catch { Set-Banner $null }
