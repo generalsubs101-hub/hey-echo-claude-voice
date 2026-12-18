@@ -31,12 +31,28 @@ if ($sid -and (Test-Path $flag)) {
         $out = & (Join-Path $PSScriptRoot 'look.ps1') 2>$null
         # Replay: what changed on screen since the previous turn (watch.py records every second during the call).
         $recent = & python (Join-Path $PSScriptRoot 'watch.py') --sheet 2>$null
-        # "Eyes up": the user wants the webcam. Snap a photo now and hand it over with the screen.
+        # Camera. "Eyes up" = photo, then the user picks photo mode or video mode. "Eyes off" = camera off.
         $cam = ''
-        if ($prompt -match '(?i)(?<![\p{L}])(eyes?|ice|i''?s)[\s,.-]*up(?![\p{L}])') {
+        $cw = Join-Path $PSScriptRoot 'camwatch.py'
+        & python $cw running 2>$null; $video = ($LASTEXITCODE -eq 0)
+        if ($prompt -match '(?i)(?<![\p{L}])(eyes?|ice|i''?s)[\s,.-]*(off|down|close)(?![\p{L}])') {
+            if ($video) { & python $cw stop *> $null; $video = $false }
+            $cam = 'The user said "Eyes off": camera video mode is now off. Confirm in a few words.'
+        }
+        elseif ($video) {
+            $v = & python $cw sheet 2>$null
+            if ($v) { $cam = "$v`nCAMERA VIDEO MODE is on (laptop webcam, 1 frame/s). camera_video= is a grid of camera frames since the user's last turn, oldest first. Answer from what the camera sees when the task is physical. The user says ""Eyes off"" to stop." }
+        }
+        elseif ($prompt -match '(?i)(?<![\p{L}])(eyes?|ice|i''?s)[\s,.-]*up(?![\p{L}])') {
             & (Join-Path $PSScriptRoot 'cam.ps1') *> $null
             $jpg = Join-Path $PSScriptRoot 'cam\cam.jpg'
-            if (Test-Path $jpg) { $cam = "camera=$jpg`nThe user said ""Eyes up"": that is a laptop webcam photo taken just now. Read it and answer from what the camera sees (not the screen)." }
+            if (Test-Path $jpg) { $cam = @"
+camera=$jpg
+The user said "Eyes up": that is a laptop webcam photo taken just now. Read it and answer from what the camera sees (not the screen).
+Unless they already said which, ask once, briefly: "Photo or video?"
+- Photo: from now on, after every change you make in a physical task, take a photo yourself: powershell -NoProfile -File "$PSScriptRoot\cam.ps1" then read $jpg (add -Clip 6 for motion; read cam\sheet.jpg).
+- Video: start it: Start-Process pythonw -ArgumentList '"$cw" start' -WindowStyle Hidden  (camera stays on; each turn brings a frame grid; "Eyes off" stops it; it stops when the call ends).
+"@ }
             else { $cam = 'The user said "Eyes up" but the webcam photo failed; tell them.' }
         }
         if ($out) {
