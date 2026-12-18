@@ -47,7 +47,16 @@ flowchart LR
         PT[Points at what it explains<br/>speaks up when a popup appears]
     end
     G -.-> During
+
+    classDef you fill:#5aa9f5,stroke:#2f7fd0,color:#0b1b2b
+    classDef claude fill:#f28c5b,stroke:#d0683a,color:#2b1408
+    classDef auto fill:#e3e3e3,stroke:#9a9a9a,color:#1a1a1a
+    class A,H,T,E you
+    class B claude
+    class D,R,N,G,W,X,Q,P,VV,SB,TC,PT auto
 ```
+
+**Blue** = what you say or press, **orange** = Claude speaking, **gray** = automatic steps.
 
 ## Files
 
