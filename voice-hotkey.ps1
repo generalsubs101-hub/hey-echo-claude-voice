@@ -21,6 +21,12 @@ public static class Native {
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    // Sends a window to the back without activating it (NOSIZE|NOMOVE|NOACTIVATE).
+    public static void ToBack(IntPtr h) { SetWindowPos(h, new IntPtr(1), 0, 0, 0, 0, 0x0013); }
+    // Windows only lets the active app change focus; a tap of Alt lifts that lock.
+    public static void GiveFocus(IntPtr h) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); SetForegroundWindow(h); }
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
@@ -520,19 +526,22 @@ function Switch-Voice([switch]$Resume, [switch]$EndOnly) {
             if ($wasIconic) { [void][Native]::ShowWindow($hwnd, 7) }
             [Native]::Unhide($hwnd, $style)
             # Give focus back to whatever you were on (the desktop or another app).
-            if ($prevFg -ne $hwnd -and [Native]::GetForegroundWindow() -eq $hwnd) { [void][Native]::SetForegroundWindow($prevFg) }
-            # And if it pops up again a moment later, put it back where it was.
-            for ($i = 0; $i -lt 10; $i++) {
+            if ($prevFg -ne $hwnd -and [Native]::GetForegroundWindow() -eq $hwnd) { [Native]::ToBack($hwnd); [Native]::GiveFocus($prevFg) }
+            # Claude can bring itself forward while the call connects: for 8 seconds, put it straight back.
+            for ($i = 0; $i -lt 40; $i++) {
                 Start-Sleep -Milliseconds 200
                 if ($wasIconic -and -not [Native]::IsIconic($hwnd)) {
                     $st = [Native]::Hide($hwnd); [void][Native]::ShowWindow($hwnd, 7); [Native]::Unhide($hwnd, $st)
                     Write-Log 'Claude came forward on its own: minimised it again.'
                 }
-                elseif (-not $wasIconic -and $prevFg -ne $hwnd -and [Native]::GetForegroundWindow() -eq $hwnd) { [void][Native]::SetForegroundWindow($prevFg) }
+                elseif (-not $wasIconic -and $prevFg -ne $hwnd -and [Native]::GetForegroundWindow() -eq $hwnd) {
+                    [Native]::ToBack($hwnd); [Native]::GiveFocus($prevFg)
+                    Write-Log 'Claude came forward on its own: sent it back.'
+                }
             }
         }
     }
-    if ($problem) { Set-Banner $null; Show-Claude; Show-Problem $problem }
+    if ($problem) { Set-Banner $null; if ($inPlace) { Show-Claude }; Show-Problem $problem }
 }
 
 if ($Check) {
