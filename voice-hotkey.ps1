@@ -344,7 +344,10 @@ function Find-Button($window, $pattern, $seconds) {
 }
 
 function Invoke-Button($button) {
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $p = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); return }
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle(); return }   # e.g. Show/Hide sidebar
+    throw "Button '$($button.Current.Name)' cannot be pressed."
 }
 
 # Pauses while keeping the banner animating (replaces the built-in Start-Sleep in this script).
@@ -472,8 +475,21 @@ function Switch-Voice([switch]$Resume, [switch]$EndOnly) {
     try {
         if ([Native]::IsIconic($hwnd)) { [void][Native]::ShowWindow($hwnd, 4); Start-Sleep -Milliseconds 400 }   # restore without taking focus
         $t0 = Get-Date
-        $new = if ($Resume) { $null } else { Find-Button $window $NewName 8 }
-        if (-not $Resume -and -not $new) { $problem = 'Could not find the New session button.' }
+        $openedNew = $false
+        $new = if ($Resume) { $null } else { Find-Button $window $NewName 3 }
+        if (-not $Resume -and -not $new) {
+            # The sidebar (where "New" lives) is collapsed: open it, use New, then close it again.
+            $side = Find-Button $window '^Show sidebar$' 2
+            if ($side) {
+                Invoke-Button $side; Start-Sleep -Milliseconds 500
+                $new = Find-Button $window $NewName 5
+                if ($new) { Invoke-Button $new; Start-Sleep -Milliseconds 500; $new = $null; $openedNew = $true }
+                $hideSide = Find-Button $window '^Hide sidebar$' 2
+                if ($hideSide) { Invoke-Button $hideSide }
+                Write-Log 'Sidebar was collapsed: opened it for New session, then closed it.'
+            }
+        }
+        if (-not $Resume -and -not $new -and -not $openedNew) { $problem = 'Could not find the New session button.' }
         else {
             if ($new) { Invoke-Button $new; Start-Sleep -Milliseconds 500 }
             $voice = Find-Button $window $VoiceName 8
