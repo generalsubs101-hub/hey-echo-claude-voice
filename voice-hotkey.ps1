@@ -426,7 +426,7 @@ function Show-Claude {
 }
 
 # -Resume: start voice in the session already open instead of a new one.
-function Switch-Voice([switch]$Resume) {
+function Switch-Voice([switch]$Resume, [switch]$EndOnly) {
     $window = Get-ClaudeWindow
     if (-not $window) {
         Start-Process 'claude:'
@@ -458,8 +458,12 @@ function Switch-Voice([switch]$Resume) {
         Write-Log 'Call ended.'; return
     }
 
+    # "Thank you, goodbye" only ever ends a call: if it has already ended, do nothing.
+    if ($EndOnly) { Write-Log 'Goodbye heard but no call is running: nothing to end.'; return }
+
     Set-Banner 'Starting voice...'
     $hwnd = $window.MainWindowHandle
+    $prevFg = [Native]::GetForegroundWindow()
     $problem = $null
     # You are in Claude (same or new session): work in plain sight and leave the window as it is.
     $inPlace = ([Native]::GetForegroundWindow() -eq $hwnd) -and -not [Native]::IsIconic($hwnd)
@@ -495,8 +499,21 @@ function Switch-Voice([switch]$Resume) {
         if (-not $inPlace) {
             # Put the window back exactly as it was: minimised stays minimised, open behind other apps stays there.
             # Minimise before making it visible again, so it never flashes on screen.
+            # Claude may bring itself forward after opening a session: let it settle while still invisible.
+            Start-Sleep -Milliseconds 1500
             if ($wasIconic) { [void][Native]::ShowWindow($hwnd, 7) }
             [Native]::Unhide($hwnd, $style)
+            # Give focus back to whatever you were on (the desktop or another app).
+            if ($prevFg -ne $hwnd -and [Native]::GetForegroundWindow() -eq $hwnd) { [void][Native]::SetForegroundWindow($prevFg) }
+            # And if it pops up again a moment later, put it back where it was.
+            for ($i = 0; $i -lt 10; $i++) {
+                Start-Sleep -Milliseconds 200
+                if ($wasIconic -and -not [Native]::IsIconic($hwnd)) {
+                    $st = [Native]::Hide($hwnd); [void][Native]::ShowWindow($hwnd, 7); [Native]::Unhide($hwnd, $st)
+                    Write-Log 'Claude came forward on its own: minimised it again.'
+                }
+                elseif (-not $wasIconic -and $prevFg -ne $hwnd -and [Native]::GetForegroundWindow() -eq $hwnd) { [void][Native]::SetForegroundWindow($prevFg) }
+            }
         }
     }
     if ($problem) { Set-Banner $null; Show-Claude; Show-Problem $problem }
@@ -541,7 +558,7 @@ while ($true) {
         if ($mode -eq 'end') {
             if (Test-Path $CallFlag) {
                 Write-Log 'Goodbye heard: ending the call.'
-                try { Switch-Voice } catch { Set-Banner $null; Show-Problem "Failed: $($_.Exception.Message)" }
+                try { Switch-Voice -EndOnly } catch { Set-Banner $null; Show-Problem "Failed: $($_.Exception.Message)" }
                 $next = Get-Date
             }
         }
